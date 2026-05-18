@@ -1,0 +1,31 @@
+From: James Lu <james@example.com>
+Date: Mon, 19 May 2026 07:29:00 +0800
+Subject: Fix GCC 14 false-positive -Werror=array-bounds= in EquivalenceLabelTrees::reset()
+Bug: https://github.com/ros-navigation/navigation2/issues/3984
+Forwarded: no
+
+GCC 14 emits a false-positive -Werror=array-bounds= diagnostic when
+std::vector::operator=(std::initializer_list<T>) is inlined and the
+initializer list contains a single element. The compiler incorrectly
+believes that a memcpy call forming an offset past the end of a
+single-element array `const unsigned int [1]` is out-of-bounds.
+
+Replace the initializer-list assignment with an equivalent
+std::vector::assign(count, value) call, which avoids the problematic
+code path.
+
+  Before: labels_ = {0};
+  After:  labels_.assign(1, Label{0});
+
+Affected file: include/nav2_costmap_2d/denoise/image_processing.hpp
+
+--- a/include/nav2_costmap_2d/denoise/image_processing.hpp
++++ b/include/nav2_costmap_2d/denoise/image_processing.hpp
+@@ -416,7 +416,7 @@ public:
+     }
+ 
+     // Label 0 is reserved for the background pixels, i.e. labels[0] is always 0
+-    labels_ = {0};
++    labels_.assign(1, Label{0});
+     next_free_ = 1;
+   }
